@@ -10,6 +10,12 @@ variable "backups_schedule_hour" {
 variable "backups_schedule_type" {
   default = "daily_alt_odd"
 }
+# Day of week for backups_schedule_type = "weekly". Provider numbering:
+# 1 = Sunday ... 7 = Saturday. 0 means "unset", which is exactly what the
+# Vultr API reports for every non-weekly type, so existing leaves see no drift.
+variable "backups_schedule_dow" {
+  default = 0
+}
 variable "ddos_protection" {
   default = false
 }

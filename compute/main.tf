@@ -22,6 +22,7 @@ resource "vultr_instance" "server" {
     content {
       hour = var.backups_schedule_hour
       type = var.backups_schedule_type
+      dow  = var.backups_schedule_dow
     }
   }
   ddos_protection        = var.ddos_protection

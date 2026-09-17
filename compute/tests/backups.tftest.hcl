@@ -45,6 +45,11 @@ run "default_sends_backup_schedule" {
     condition     = vultr_instance.server.backups_schedule[0].hour == 22 && vultr_instance.server.backups_schedule[0].type == "daily_alt_odd"
     error_message = "backups_schedule must keep the default hour and type"
   }
+
+  assert {
+    condition     = vultr_instance.server.backups_schedule[0].dow == 0
+    error_message = "backups_schedule dow must default to 0"
+  }
 }
 
 run "disabled_sends_no_backup_schedule" {
@@ -63,5 +68,20 @@ run "disabled_sends_no_backup_schedule" {
   assert {
     condition     = length(vultr_instance.server.backups_schedule) == 0
     error_message = "backups_schedule must be absent when backups are disabled"
+  }
+}
+
+run "weekly_sends_day_of_week" {
+  command = plan
+
+  variables {
+    backups_schedule_type = "weekly"
+    backups_schedule_hour = 8
+    backups_schedule_dow  = 5
+  }
+
+  assert {
+    condition     = vultr_instance.server.backups_schedule[0].type == "weekly" && vultr_instance.server.backups_schedule[0].dow == 5
+    error_message = "a weekly schedule must send the chosen day of week"
   }
 }

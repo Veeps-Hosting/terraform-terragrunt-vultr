@@ -102,3 +102,12 @@ sends a schedule with backups disabled ("Backups are set to disabled please remo
 backups_schedule"). Use it for plans with no automated backups, such as VX1
 (`vx1-*`), where Vultr has them disabled. The default stays `"enabled"` with the schedule from
 `backups_schedule_hour` / `backups_schedule_type`, so existing leaves are unchanged.
+
+## Backup schedule day-of-week (`5.12`+)
+
+`backups_schedule_dow` selects the weekday for `backups_schedule_type = "weekly"`.
+Provider numbering, not cron's: **1 = Sunday, 2 = Monday ... 5 = Thursday, 7 = Saturday**.
+The default `0` is what the Vultr API reports for every non-weekly schedule, so no
+existing leaf changes when it bumps to this tag. Confirm the day after an apply by
+reading `next_scheduled_time_utc` from `GET /v2/instances/<id>/backup-schedule`;
+the provider does not echo it back.
