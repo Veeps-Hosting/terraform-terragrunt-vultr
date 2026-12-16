@@ -537,6 +537,32 @@ resource "kubernetes_deployment_v1" "log_gateway" {
             mount_path = "/var/lib/netbird"
           }
 
+          # Restart the peer when it has lost its management login (5.9).
+          # An ephemeral peer that is offline long enough is deleted by
+          # NetBird. The daemon's reconnect loop then logs in WITHOUT the setup
+          # key and fails for good ("no peer auth method provided"): status
+          # LoginFailed/NeedsLogin, the container still running, only the
+          # forwarder's readiness failing. kck8s-prod sat like that from
+          # 2026-11-18 to 2026-12-16, and the PDB it starved blocked a VKE
+          # upgrade. `netbird status --check ready` fails on exactly
+          # NeedsLogin/LoginFailed/SessionExpired (client/cmd/status.go,
+          # 0.77.1), and passes while Idle/Connecting/Connected, so a mesh
+          # blip does not restart anything. A container restart re-runs the
+          # entrypoint's `netbird up`, which carries NB_SETUP_KEY and
+          # re-registers the peer when management no longer knows it
+          # (auth.Login -> registerPeer). 30s x 6 = 3 min of LoginFailed
+          # before a restart. A revoked or expired setup key therefore shows
+          # as a CrashLoopBackOff, visible where a silent 1/2 was not.
+          liveness_probe {
+            exec {
+              command = ["netbird", "status", "--check", "ready"]
+            }
+            initial_delay_seconds = 60
+            period_seconds        = 30
+            timeout_seconds       = 10
+            failure_threshold     = 6
+          }
+
           resources {
             requests = {
               cpu    = "50m"
@@ -884,4 +910,56 @@ resource "helm_release" "fluent_bit" {
   # Not strictly needed (fluent-bit retries until the Service resolves) but it
   # keeps a first apply from logging minutes of connection errors.
   depends_on = [kubernetes_service_v1.log_gateway]
+}
+
+# ---------------------------------------------------------------------------
+# Read-only grant for check_vke_platform (5.9). The ServiceAccount, its token
+# and its node/StatefulSet/Certificate access live in the keycloak module;
+# these Roles add only what lives in this module's namespaces:
+#   ingress-nginx: pods + deployments  (every node holds a Ready ingress pod)
+#   logging:       deployments          (log-gateway readyReplicas)
+# ---------------------------------------------------------------------------
+locals {
+  monitor_namespaces = var.monitor_service_account == null ? [] : concat(
+    [helm_release.ingress_nginx.namespace],
+    var.log_shipping_enabled ? [kubernetes_namespace_v1.logging[0].metadata[0].name] : [],
+  )
+}
+
+resource "kubernetes_role_v1" "monitor" {
+  for_each = toset(local.monitor_namespaces)
+
+  metadata {
+    name      = "icinga-monitor"
+    namespace = each.value
+  }
+  rule {
+    api_groups = ["apps"]
+    resources  = ["deployments"]
+    verbs      = ["get", "list"]
+  }
+  rule {
+    api_groups = [""]
+    resources  = ["pods"]
+    verbs      = ["list"]
+  }
+}
+
+resource "kubernetes_role_binding_v1" "monitor" {
+  for_each = toset(local.monitor_namespaces)
+
+  metadata {
+    name      = "icinga-monitor"
+    namespace = each.value
+  }
+  role_ref {
+    api_group = "rbac.authorization.k8s.io"
+    kind      = "Role"
+    name      = kubernetes_role_v1.monitor[each.key].metadata[0].name
+  }
+  subject {
+    kind      = "ServiceAccount"
+    name      = var.monitor_service_account.name
+    namespace = var.monitor_service_account.namespace
+  }
 }

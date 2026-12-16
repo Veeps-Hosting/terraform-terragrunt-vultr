@@ -200,3 +200,22 @@ variable "fluent_bit_chart_version" {
   # 0.58.1 = fluent-bit 5.1.1.
   default = "0.58.1"
 }
+
+# --- monitoring read access (5.9) ---
+variable "monitor_service_account" {
+  # The read-only identity check_vke_platform on the Icinga master uses
+  # (created by the keycloak module, icinga-monitor in ns keycloak). This
+  # module grants it get/list on the Deployments and Pods of the namespaces it
+  # owns, so the check can see log-gateway readiness and whether every node
+  # holds an ingress pod (externalTrafficPolicy Local: a node without one is
+  # out of the LB). The binding may be created before the ServiceAccount
+  # exists; RBAC does not care. null disables the grant.
+  type = object({
+    name      = string
+    namespace = string
+  })
+  default = {
+    name      = "icinga-monitor"
+    namespace = "keycloak"
+  }
+}

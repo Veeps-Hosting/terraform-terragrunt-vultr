@@ -43,6 +43,7 @@ certificate the `vke` module outputs.
 | `log_sec_port`                | `5141`                                           |                                                               |
 | `log_syslog_port`             | `5142`                                           |                                                               |
 | `fluent_bit_chart_version`    | `0.58.1`                                         | fluent-bit 5.1.1                                              |
+| `monitor_service_account`     | `{name="icinga-monitor", namespace="keycloak"}` | gets get/list deployments + list pods in `ingress-nginx` and `logging` for check_vke_platform (5.9); `null` = no grant |
 
 ## Outputs
 
@@ -206,6 +207,25 @@ kubectl -n logging exec ds/fluent-bit -- \
 Then on wqelk1, `logs-nginx-*` should carry `shipper: <cluster_name>` and
 `logs-syslog-*` should carry `host: <cluster_name>` with
 `program: ingress-nginx/controller`, `keycloak/keycloak`, `logging/netbird`.
+
+## Operational notes
+
+* **netbird liveness (5.9).** The `netbird` container is restarted after 3 min
+  of `netbird status --check ready` failing (NeedsLogin / LoginFailed /
+  SessionExpired). That is the state an ephemeral peer is left in once NetBird
+  has deleted it: the daemon's own reconnect has no setup key, a container
+  restart re-runs `netbird up` with `NB_SETUP_KEY` and re-registers. A
+  CrashLoopBackOff on `netbird` therefore means the setup key itself is
+  revoked or expired.
+* **Ingress spread after a node replacement.** The spread is `ScheduleAnyway`
+  and nothing rebalances, so after a VKE upgrade the replicas can sit two on
+  one node and leave another node with none. With `externalTrafficPolicy:
+  Local` that node is out of the LB. Run
+  `kubectl -n ingress-nginx rollout restart deploy/ingress-nginx-controller`
+  once every node is Ready; check_vke_platform `-i` warns while any node has no
+  Ready ingress pod.
+* **VKE upgrades and PDBs.** Vultr's upgrade preflight refuses while any PDB
+  has 0 allowed disruptions (`kubectl get pdb -A`).
 
 ## Not done here
 
