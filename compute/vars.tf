@@ -65,6 +65,14 @@ variable "reserved_ip_existing" {
   default = ""
   type    = string
 }
+variable "dns_use_reserved_ip" {
+  # Point the hostname A record at reserved_ip_existing instead of main_ip, and
+  # set that address's PTR. For a reserved IP attached to a running server as a
+  # secondary address, which Vultr can never make the main IP. The guest OS has
+  # to carry the address (netplan) for it to answer.
+  default = false
+  type    = bool
+}
 variable "reserved_ipv6" {
   # Reserve the instance's IPv6 /64 so the allocation survives a rebuild. This
   # is NOT the v6 equivalent of reserved_ip: the instance create API has no

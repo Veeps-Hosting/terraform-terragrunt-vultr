@@ -82,7 +82,7 @@ data "vultr_reserved_ip" "existing" {
 resource "vultr_dns_record" "hostname_dns_entry" {
   domain = var.domain
   name   = var.hostname
-  data   = vultr_instance.server.main_ip
+  data   = var.dns_use_reserved_ip ? data.vultr_reserved_ip.existing[0].subnet : vultr_instance.server.main_ip
   type   = "A"
   ttl    = 120
 }
@@ -92,6 +92,21 @@ resource "vultr_reverse_ipv4" "ipv4_ptr_entry" {
   instance_id = vultr_instance.server.id
   ip          = vultr_instance.server.main_ip
   reverse     = "${var.hostname}.${var.domain}"
+}
+
+# PTR for a reserved IP attached as a secondary address (dns_use_reserved_ip)
+resource "vultr_reverse_ipv4" "reserved_ipv4_ptr_entry" {
+  count       = var.dns_use_reserved_ip ? 1 : 0
+  instance_id = vultr_instance.server.id
+  ip          = data.vultr_reserved_ip.existing[0].subnet
+  reverse     = "${var.hostname}.${var.domain}"
+
+  lifecycle {
+    precondition {
+      condition     = var.reserved_ip_existing != ""
+      error_message = "dns_use_reserved_ip needs reserved_ip_existing."
+    }
+  }
 }
 
 # Reverse IPv6 Hostname FQDN PTR DNS Entry
