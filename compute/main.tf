@@ -17,9 +17,12 @@ provider "vultr" {}
 resource "vultr_instance" "server" {
   activation_email       = var.activation_email
   backups                = var.backups
-  backups_schedule {
-    hour = var.backups_schedule_hour
-    type = var.backups_schedule_type
+  dynamic "backups_schedule" {
+    for_each = var.backups == "enabled" ? [1] : []
+    content {
+      hour = var.backups_schedule_hour
+      type = var.backups_schedule_type
+    }
   }
   ddos_protection        = var.ddos_protection
   enable_ipv6            = var.enable_ipv6

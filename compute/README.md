@@ -94,3 +94,11 @@ only apply to Linux/FreeBSD. It defaults to `true`, so existing leaves are uncha
 
 `tofu test` in this directory covers the default, the Windows and the adopted cases with a mock
 provider.
+
+## backups
+
+`backups = "disabled"` drops the `backups_schedule` block. The provider refuses a create that
+sends a schedule with backups disabled ("Backups are set to disabled please remove
+backups_schedule"). Use it for plans with no automated backups, such as VX1
+(`vx1-*`), where Vultr has them disabled. The default stays `"enabled"` with the schedule from
+`backups_schedule_hour` / `backups_schedule_type`, so existing leaves are unchanged.
